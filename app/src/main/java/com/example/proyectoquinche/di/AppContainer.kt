@@ -12,6 +12,10 @@ import com.example.proyectoquinche.domain.repository.AuthRepository
 import com.example.proyectoquinche.domain.repository.ComuneroRepository
 import com.example.proyectoquinche.domain.repository.HogarRepository
 import com.example.proyectoquinche.domain.usecase.ValidarComuneroUseCase
+import com.example.proyectoquinche.data.repository.EventoRepositoryImpl
+import com.example.proyectoquinche.domain.repository.EventoRepository
+import com.example.proyectoquinche.domain.usecase.GenerarMultasUseCase
+import com.example.proyectoquinche.sync.handler.EventosSyncHandler
 import com.example.proyectoquinche.sync.SyncManager
 import com.example.proyectoquinche.sync.handler.CensoSyncHandler
 import com.example.proyectoquinche.sync.handler.PadronSyncHandler
@@ -44,7 +48,8 @@ class AppContainer(context: Context) {
         // El orden importa: el censo depende de hogar y persona.
         handlers = listOf(
             padronSyncHandler,
-            CensoSyncHandler(database, supabaseClient)
+            CensoSyncHandler(database, supabaseClient),
+            EventosSyncHandler(database, supabaseClient)
         )
     )
 
@@ -66,4 +71,10 @@ class AppContainer(context: Context) {
     )
 
     val hogarRepository: HogarRepository = HogarRepositoryImpl(database)
+
+    val eventoRepository: EventoRepository = EventoRepositoryImpl(
+        db = database,
+        syncManager = syncManager,
+        generarMultas = GenerarMultasUseCase()
+    )
 }

@@ -16,6 +16,9 @@ import com.example.proyectoquinche.data.local.dao.MultaDao
 import com.example.proyectoquinche.data.local.dao.PersonaDao
 import com.example.proyectoquinche.data.local.dao.RolDao
 import com.example.proyectoquinche.data.local.dao.UsuarioDao
+import com.example.proyectoquinche.data.local.dao.AplicacionPagoMultaDao
+import com.example.proyectoquinche.data.local.dao.EventoDao
+import com.example.proyectoquinche.data.local.dao.ReglaMultaDao
 import com.example.proyectoquinche.data.local.entity.AsistenciaEntity
 import com.example.proyectoquinche.data.local.entity.ComuneroEntity
 import com.example.proyectoquinche.data.local.entity.FichaCensalEntity
@@ -31,6 +34,9 @@ import com.example.proyectoquinche.data.local.entity.RespuestaOpcionEntity
 import com.example.proyectoquinche.data.local.entity.RolEntity
 import com.example.proyectoquinche.data.local.entity.SeccionCensoEntity
 import com.example.proyectoquinche.data.local.entity.UsuarioEntity
+import com.example.proyectoquinche.data.local.entity.AplicacionPagoMultaEntity
+import com.example.proyectoquinche.data.local.entity.EventoEntity
+import com.example.proyectoquinche.data.local.entity.ReglaMultaEntity
 
 /**
  * Base local Offline-first. Los datos viven aquí aunque no haya Internet
@@ -55,9 +61,13 @@ import com.example.proyectoquinche.data.local.entity.UsuarioEntity
         // Gestión administrativa
         AsistenciaEntity::class,
         MultaEntity::class,
-        MovimientoEntity::class
+        MovimientoEntity::class,
+        // Eventos y asistencias
+        EventoEntity::class,
+        ReglaMultaEntity::class,
+        AplicacionPagoMultaEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -73,6 +83,9 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun asistenciaDao(): AsistenciaDao
     abstract fun multaDao(): MultaDao
     abstract fun movimientoDao(): MovimientoDao
+    abstract fun eventoDao(): EventoDao
+    abstract fun reglaMultaDao(): ReglaMultaDao
+    abstract fun aplicacionPagoMultaDao(): AplicacionPagoMultaDao
 
     companion object {
         private const val DB_NAME = "proyecto_quinche.db"
