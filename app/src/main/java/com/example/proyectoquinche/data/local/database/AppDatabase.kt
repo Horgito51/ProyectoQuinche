@@ -19,6 +19,7 @@ import com.example.proyectoquinche.data.local.dao.UsuarioDao
 import com.example.proyectoquinche.data.local.dao.AplicacionPagoMultaDao
 import com.example.proyectoquinche.data.local.dao.EventoDao
 import com.example.proyectoquinche.data.local.dao.ReglaMultaDao
+import com.example.proyectoquinche.data.local.dao.MultasPagosDao
 import com.example.proyectoquinche.data.local.entity.AsistenciaEntity
 import com.example.proyectoquinche.data.local.entity.ComuneroEntity
 import com.example.proyectoquinche.data.local.entity.FichaCensalEntity
@@ -86,6 +87,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun eventoDao(): EventoDao
     abstract fun reglaMultaDao(): ReglaMultaDao
     abstract fun aplicacionPagoMultaDao(): AplicacionPagoMultaDao
+    // Multas y pagos
+    abstract fun multasPagosDao(): MultasPagosDao
 
     companion object {
         private const val DB_NAME = "proyecto_quinche.db"
