@@ -25,7 +25,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -51,6 +54,7 @@ import com.example.proyectoquinche.domain.enums.SyncStatus
 import com.example.proyectoquinche.domain.model.Dinero
 import com.example.proyectoquinche.domain.model.EstadoPagoMulta
 import com.example.proyectoquinche.domain.model.MultaResumen
+import com.example.proyectoquinche.ui.compose.BrandGoldSoft
 import com.example.proyectoquinche.ui.compose.BrandLine
 import com.example.proyectoquinche.ui.compose.BrandMuted
 import com.example.proyectoquinche.ui.compose.BrandNavy
@@ -60,6 +64,8 @@ import com.example.proyectoquinche.ui.compose.BrandNavy
 fun MultasScreen(
     onNueva: () -> Unit,
     onAbrir: (String) -> Unit,
+    onDeudores: () -> Unit = {},
+    onRevisar: () -> Unit = {},
     vm: MultasViewModel = viewModel(factory = MultasViewModel.Factory)
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -73,10 +79,10 @@ fun MultasScreen(
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Multas", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = BrandNavy)
+                    Text(s.comunero ?: "Multas", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = BrandNavy)
                     Text(if (s.total == 1) "1 multa registrada" else "${s.total} multas registradas", color = BrandMuted, fontSize = 12.sp)
                 }
-                if (s.puedeEditar) {
+                if (s.puedeEditar && vm.comuneroId == null) {
                     Button(onNueva, shape = RoundedCornerShape(9.dp)) {
                         Icon(Icons.Default.Add, null)
                         Spacer(Modifier.width(5.dp))
@@ -86,9 +92,20 @@ fun MultasScreen(
             }
         }
         item {
+            ResumenDeudaCard(
+                total = s.resumen.total,
+                comuneros = s.resumen.comunerosConDeuda,
+                soloUnComunero = vm.comuneroId != null,
+                onDeudores = onDeudores
+            )
+        }
+        if (s.revisionesPendientes > 0 && vm.comuneroId == null) {
+            item { AvisoRevisiones(s.revisionesPendientes, onRevisar) }
+        }
+        item {
             OutlinedTextField(
                 q, vm::onBusquedaChanged, Modifier.fillMaxWidth(),
-                placeholder = { Text("Buscar por comunero, código, motivo o fecha") },
+                placeholder = { Text("Buscar comunero, motivo o fecha") },
                 leadingIcon = { Icon(Icons.Default.Search, null, tint = BrandMuted) },
                 singleLine = true,
                 shape = RoundedCornerShape(10.dp),
@@ -138,6 +155,60 @@ private fun plural(estado: EstadoPagoMulta): String = when (estado) {
     EstadoPagoMulta.PENDIENTE -> "Pendientes"
     EstadoPagoMulta.PARCIAL -> "Parciales"
     EstadoPagoMulta.PAGADA -> "Pagadas"
+    EstadoPagoMulta.CANCELADA -> "Canceladas"
+}
+
+/** Deuda total vigente (las multas canceladas no suman). */
+@Composable
+private fun ResumenDeudaCard(total: Long, comuneros: Int, soloUnComunero: Boolean, onDeudores: () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF126742))
+    ) {
+        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (soloUnComunero) "DEUDA DEL COMUNERO" else "DEUDA PENDIENTE", color = Color.White.copy(.75f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text(Dinero.formato(total), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Black)
+                if (!soloUnComunero) {
+                    Text(
+                        if (comuneros == 1) "1 comunero con deuda" else "$comuneros comuneros con deuda",
+                        color = Color.White.copy(.8f), fontSize = 11.sp
+                    )
+                }
+            }
+            if (!soloUnComunero) {
+                OutlinedButton(
+                    onDeudores,
+                    shape = RoundedCornerShape(9.dp),
+                    border = BorderStroke(1.dp, Color.White.copy(.6f)),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                ) { Text("Deudores", fontWeight = FontWeight.Bold) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AvisoRevisiones(cantidad: Int, onRevisar: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth()
+            .background(BrandGoldSoft, RoundedCornerShape(11.dp))
+            .clickable(onClick = onRevisar)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(Icons.Default.WarningAmber, null, tint = MultaTextoDorado)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                if (cantidad == 1) "1 cancelación por revisar" else "$cantidad cancelaciones por revisar",
+                fontWeight = FontWeight.Bold, color = MultaTextoDorado, fontSize = 13.sp
+            )
+            Text("Multas regeneradas tras editar un evento", color = MultaTextoDorado, fontSize = 11.sp)
+        }
+        Icon(Icons.Default.ChevronRight, null, tint = MultaTextoDorado)
+    }
 }
 
 @Composable
@@ -171,8 +242,11 @@ private fun MultaFila(multa: MultaResumen, onAbrir: () -> Unit) {
         Spacer(Modifier.width(8.dp))
         Column(horizontalAlignment = Alignment.End) {
             Text(Dinero.formato(multa.importe), fontWeight = FontWeight.Bold, color = BrandNavy, fontSize = 14.sp)
-            if (multa.estado == EstadoPagoMulta.PARCIAL) {
-                Text("Saldo ${Dinero.formato(multa.saldo)}", color = MultaTextoDorado, fontSize = 10.sp)
+            if (multa.estado == EstadoPagoMulta.PARCIAL || multa.excedente > 0) {
+                Text(
+                    if (multa.excedente > 0) "Excedente ${Dinero.formato(multa.excedente)}" else "Saldo ${Dinero.formato(multa.saldo)}",
+                    color = MultaTextoDorado, fontSize = 10.sp
+                )
             }
             Spacer(Modifier.height(3.dp))
             EtiquetaEstadoPago(multa.estado)

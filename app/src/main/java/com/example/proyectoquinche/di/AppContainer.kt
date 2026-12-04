@@ -21,6 +21,7 @@ import com.example.proyectoquinche.sync.handler.EventosSyncHandler
 import com.example.proyectoquinche.sync.SyncManager
 import com.example.proyectoquinche.sync.handler.CensoSyncHandler
 import com.example.proyectoquinche.sync.handler.PadronSyncHandler
+import com.example.proyectoquinche.sync.handler.PagosSyncHandler
 import com.example.proyectoquinche.util.NetworkMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,7 +52,9 @@ class AppContainer(context: Context) {
         handlers = listOf(
             padronSyncHandler,
             CensoSyncHandler(database, supabaseClient),
-            EventosSyncHandler(database, supabaseClient)
+            EventosSyncHandler(database, supabaseClient),
+            // Multas y pagos: después de eventos (sus anulaciones apuntan a multas y asistencias)
+            PagosSyncHandler(database, supabaseClient)
         )
     )
 

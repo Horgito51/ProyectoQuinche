@@ -21,6 +21,8 @@ import java.time.format.DateTimeParseException
 internal val MultaTextoDorado = Color(0xFF987019)
 internal val MultaTextoRojo = Color(0xFFB74840)
 internal val MultaFondoRojo = Color(0xFFFBE9E8)
+internal val MultaTextoGris = Color(0xFF5E6B73)
+internal val MultaFondoGris = Color(0xFFEEF1F2)
 
 internal data class ColoresPago(val fondo: Color, val texto: Color)
 
@@ -28,6 +30,7 @@ internal fun EstadoPagoMulta.colores(): ColoresPago = when (this) {
     EstadoPagoMulta.PENDIENTE -> ColoresPago(MultaFondoRojo, MultaTextoRojo)
     EstadoPagoMulta.PARCIAL -> ColoresPago(BrandGoldSoft, MultaTextoDorado)
     EstadoPagoMulta.PAGADA -> ColoresPago(BrandGreenSoft, BrandGreen)
+    EstadoPagoMulta.CANCELADA -> ColoresPago(MultaFondoGris, MultaTextoGris)
 }
 
 /** Pastilla de color con texto en negrita. */

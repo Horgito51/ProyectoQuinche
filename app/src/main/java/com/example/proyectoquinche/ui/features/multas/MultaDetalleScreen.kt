@@ -18,6 +18,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,22 +50,35 @@ import com.example.proyectoquinche.ui.compose.BrandLine
 import com.example.proyectoquinche.ui.compose.BrandMuted
 import com.example.proyectoquinche.ui.compose.BrandNavy
 
-/** Ficha de una multa: comunero, regla, importes y origen. Solo lectura. */
+/** Ficha de una multa: comunero, regla, importes, origen y cancelación. */
 @Composable
 fun MultaDetalleScreen(vm: MultaDetalleViewModel = viewModel(factory = MultaDetalleViewModel.Factory)) {
     val s by vm.state.collectAsStateWithLifecycle()
+    val cancelacion by vm.cancelacion.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(Unit) { vm.mensajes.collect { snackbar.showSnackbar(it) } }
+
     val d = s.detalle
-    when {
-        s.cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-        d == null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-            Text("La multa ya no existe en este dispositivo.", color = BrandMuted)
+    Scaffold(containerColor = Color.Transparent, snackbarHost = { SnackbarHost(snackbar) }) { inner ->
+        Box(Modifier.fillMaxSize().padding(inner)) {
+            when {
+                s.cargando -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                d == null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Text("La multa ya no existe en este dispositivo.", color = BrandMuted)
+                }
+                else -> Contenido(d, s.puedeCancelar, vm::abrirCancelacion)
+            }
         }
-        else -> Contenido(d)
+    }
+
+    val ui = cancelacion
+    if (d != null && ui != null) {
+        CancelarMultaDialog(d, ui, vm::limpiarErrorMotivo, vm::cancelar, vm::cerrarCancelacion)
     }
 }
 
 @Composable
-private fun Contenido(d: MultaDetalle) {
+private fun Contenido(d: MultaDetalle, puedeCancelar: Boolean, onCancelar: () -> Unit) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -90,14 +111,50 @@ private fun Contenido(d: MultaDetalle) {
                 }
             }
         }
+        d.cancelacion?.let { c ->
+            item {
+                Column(
+                    Modifier.fillMaxWidth().background(MultaFondoGris, RoundedCornerShape(12.dp)).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text("Multa cancelada", fontWeight = FontWeight.Bold, color = MultaTextoGris, fontSize = 14.sp)
+                    Text("Motivo: ${c.motivo}", color = MultaTextoGris, fontSize = 13.sp)
+                    Text(
+                        listOfNotNull(formatoDiaHora(c.fecha), c.registradoPorNombre?.let { "por $it" }).joinToString(" · ") +
+                            if (c.syncStatus != SyncStatus.SYNCED) " · por sincronizar" else "",
+                        color = MultaTextoGris, fontSize = 11.sp
+                    )
+                }
+            }
+        }
         item {
             Tarjeta {
                 Column(Modifier.padding(horizontal = 16.dp)) {
                     Dato("Comunero", d.nombreCompleto)
                     Dato("Código", d.codigoComunero ?: "Sin código")
+                    Dato("Deuda total del comunero", Dinero.formato(d.deudaComunero))
                     Dato("Regla", "${d.motivo} · valor referencial ${Dinero.formato(d.valorReferencial)}")
                     Dato("Origen", origen(d), ultimo = true)
                 }
+            }
+        }
+        if (puedeCancelar) {
+            item {
+                OutlinedButton(
+                    onCancelar,
+                    Modifier.fillMaxWidth().height(48.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    border = BorderStroke(1.dp, MultaTextoRojo),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = MultaTextoRojo)
+                ) {
+                    Icon(Icons.Default.Block, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Cancelar multa", fontWeight = FontWeight.Bold)
+                }
+            }
+        } else if (!d.cancelada && d.abonado > 0) {
+            item {
+                Text("Esta multa ya tiene abonos y no se puede cancelar.", color = BrandMuted, fontSize = 11.sp)
             }
         }
     }

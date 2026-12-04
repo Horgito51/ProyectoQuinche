@@ -41,3 +41,13 @@ data class MultaDetalleRow(
     val eventoDescripcion: String?,
     val syncStatus: SyncStatus
 )
+
+/** Anulación de una multa automática con el comunero y el evento de su asistencia. */
+data class AnulacionAsistenciaRow(
+    val anulacionId: String,
+    val comuneroId: String,
+    val nombres: String,
+    val apellidos: String,
+    val eventoFecha: String?,
+    val eventoTipo: String?
+)

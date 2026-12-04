@@ -5,14 +5,16 @@ import com.example.proyectoquinche.domain.enums.SyncStatus
 import com.example.proyectoquinche.domain.enums.TipoEvento
 import com.example.proyectoquinche.domain.usecase.MotivoMultaAutomatica
 
-/** Estado de pago de una multa, calculado a partir de lo abonado (no se guarda). */
+/** Estado de pago de una multa, calculado a partir de lo abonado y de su anulación (no se guarda). */
 enum class EstadoPagoMulta(val etiqueta: String) {
     PENDIENTE("Pendiente"),
     PARCIAL("Parcial"),
-    PAGADA("Pagada");
+    PAGADA("Pagada"),
+    CANCELADA("Cancelada");
 
     companion object {
-        fun de(importe: Long, abonado: Long): EstadoPagoMulta = when {
+        fun de(importe: Long, abonado: Long, cancelada: Boolean = false): EstadoPagoMulta = when {
+            cancelada -> CANCELADA
             abonado <= 0 -> PENDIENTE
             abonado >= importe -> PAGADA
             else -> PARCIAL
@@ -32,13 +34,20 @@ data class MultaResumen(
     val abonado: Long,
     /** "yyyy-MM-dd" */
     val fechaEmision: String,
-    /** true si no está ligada a una asistencia (registrada por la tesorería). */
-    val esManual: Boolean,
-    val syncStatus: SyncStatus
+    /** null si es una multa manual (registrada por la tesorería). */
+    val asistenciaId: String?,
+    val syncStatus: SyncStatus,
+    /** Anulación que la cancela; null si está vigente. */
+    val cancelacion: Cancelacion? = null
 ) {
+    val esManual: Boolean get() = asistenciaId == null
     val nombreCompleto: String get() = "$nombres $apellidos".trim()
-    val saldo: Long get() = (importe - abonado).coerceAtLeast(0)
-    val estado: EstadoPagoMulta get() = EstadoPagoMulta.de(importe, abonado)
+    val cancelada: Boolean get() = cancelacion != null
+    /** Lo que falta pagar; 0 si está cancelada o pagada. */
+    val saldo: Long get() = if (cancelada) 0 else (importe - abonado).coerceAtLeast(0)
+    /** Lo abonado por encima del importe (no debería ocurrir). */
+    val excedente: Long get() = (abonado - importe).coerceAtLeast(0)
+    val estado: EstadoPagoMulta get() = EstadoPagoMulta.de(importe, abonado, cancelada)
 }
 
 /** Información completa de una multa. Importes en centavos. */
@@ -55,11 +64,17 @@ data class MultaDetalle(
     val fechaEmision: String,
     /** Origen: null si es una multa manual. */
     val origen: OrigenMulta?,
-    val syncStatus: SyncStatus
+    val syncStatus: SyncStatus,
+    val cancelacion: Cancelacion? = null,
+    /** Deuda total del comunero (todas sus multas vigentes), en centavos. */
+    val deudaComunero: Long = 0
 ) {
     val nombreCompleto: String get() = "$nombres $apellidos".trim()
-    val saldo: Long get() = (importe - abonado).coerceAtLeast(0)
-    val estado: EstadoPagoMulta get() = EstadoPagoMulta.de(importe, abonado)
+    val cancelada: Boolean get() = cancelacion != null
+    val saldo: Long get() = if (cancelada) 0 else (importe - abonado).coerceAtLeast(0)
+    val estado: EstadoPagoMulta get() = EstadoPagoMulta.de(importe, abonado, cancelada)
+    /** Solo se cancelan multas vigentes y sin abonos. */
+    val cancelable: Boolean get() = !cancelada && abonado <= 0
 }
 
 /** Asistencia y evento que generaron una multa automática. */
