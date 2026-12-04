@@ -64,3 +64,26 @@ data class PagoAplicadoRow(
     val registradoPorNombre: String?,
     val syncStatus: SyncStatus
 )
+
+/** Fila del historial de pagos. */
+data class PagoResumenRow(
+    val movimientoId: String,
+    val fecha: String,
+    val concepto: String,
+    val montoCentavos: Long,
+    val comuneroId: String?,
+    val nombres: String?,
+    val apellidos: String?,
+    val codigoComunero: String?,
+    val registradoPorNombre: String?,
+    val multasCubiertas: Int,
+    val syncStatus: SyncStatus
+)
+
+/** Multa cubierta por un pago. */
+data class LineaPagoRow(
+    val multaId: String,
+    val importeCentavos: Long,
+    val motivo: String?,
+    val fechaEmision: String?
+)

@@ -14,7 +14,9 @@ import com.example.proyectoquinche.data.local.entity.PagoMultaEntity
 import com.example.proyectoquinche.data.local.relation.AnulacionAsistenciaRow
 import com.example.proyectoquinche.data.local.relation.MultaDetalleRow
 import com.example.proyectoquinche.data.local.relation.MultaRow
+import com.example.proyectoquinche.data.local.relation.LineaPagoRow
 import com.example.proyectoquinche.data.local.relation.PagoAplicadoRow
+import com.example.proyectoquinche.data.local.relation.PagoResumenRow
 import com.example.proyectoquinche.domain.enums.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
@@ -285,4 +287,36 @@ interface MultasPagosDao {
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertDetalles(detalles: List<PagoMultaDetalleEntity>)
+
+    // Historial de pagos
+
+    @Query(
+        """
+        SELECT p.movimiento_id AS movimientoId, p.fecha, p.concepto, p.monto_centavos AS montoCentavos,
+               p.comunero_id AS comuneroId, per.nombres, per.apellidos, c.codigo_comunero AS codigoComunero,
+               TRIM(pu.nombres || ' ' || pu.apellidos) AS registradoPorNombre,
+               (SELECT COUNT(*) FROM pago_multa_detalle d WHERE d.movimiento_id = p.movimiento_id) AS multasCubiertas,
+               p.syncStatus
+        FROM pago_multa p
+        LEFT JOIN comunero c ON c.comunero_id = p.comunero_id
+        LEFT JOIN persona per ON per.persona_id = c.persona_id
+        LEFT JOIN usuario u ON u.usuario_id = p.registrado_por
+        LEFT JOIN persona pu ON pu.persona_id = u.persona_id
+        ORDER BY p.fecha DESC, p.movimiento_id
+        """
+    )
+    fun observeHistorial(): Flow<List<PagoResumenRow>>
+
+    /** Multas cubiertas por un pago (motivo y fecha null si la multa ya no está en el dispositivo). */
+    @Query(
+        """
+        SELECT d.multa_id AS multaId, d.importe_centavos AS importeCentavos, r.motivo, m.fecha_emision AS fechaEmision
+        FROM pago_multa_detalle d
+        LEFT JOIN multa m ON m.multa_id = d.multa_id
+        LEFT JOIN regla_multa r ON r.regla_id = m.regla_id
+        WHERE d.movimiento_id = :movimientoId
+        ORDER BY m.fecha_emision, d.multa_id
+        """
+    )
+    fun observeLineasDePago(movimientoId: String): Flow<List<LineaPagoRow>>
 }

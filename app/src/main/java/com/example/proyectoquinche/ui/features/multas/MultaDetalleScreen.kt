@@ -2,6 +2,7 @@ package com.example.proyectoquinche.ui.features.multas
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +58,7 @@ import com.example.proyectoquinche.ui.compose.BrandNavy
 @Composable
 fun MultaDetalleScreen(
     onRegistrarPago: (comuneroId: String, multaId: String) -> Unit = { _, _ -> },
+    onAbrirPago: (movimientoId: String) -> Unit = {},
     vm: MultaDetalleViewModel = viewModel(factory = MultaDetalleViewModel.Factory)
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -72,7 +74,7 @@ fun MultaDetalleScreen(
                 d == null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text("La multa ya no existe en este dispositivo.", color = BrandMuted)
                 }
-                else -> Contenido(d, s.puedeCancelar, vm::abrirCancelacion, s.puedeCobrar) { onRegistrarPago(d.comuneroId, d.multaId) }
+                else -> Contenido(d, s.puedeCancelar, vm::abrirCancelacion, s.puedeCobrar, { onRegistrarPago(d.comuneroId, d.multaId) }, onAbrirPago)
             }
         }
     }
@@ -89,7 +91,8 @@ private fun Contenido(
     puedeCancelar: Boolean,
     onCancelar: () -> Unit,
     puedeCobrar: Boolean,
-    onCobrar: () -> Unit
+    onCobrar: () -> Unit,
+    onAbrirPago: (String) -> Unit
 ) {
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -162,7 +165,7 @@ private fun Contenido(
                     Text("Esta multa no tiene pagos registrados.", Modifier.padding(16.dp), color = BrandMuted, fontSize = 13.sp)
                 } else {
                     Column(Modifier.padding(horizontal = 16.dp)) {
-                        d.pagos.forEachIndexed { i, pago -> PagoFila(pago, ultimo = i == d.pagos.lastIndex) }
+                        d.pagos.forEachIndexed { i, pago -> PagoFila(pago, ultimo = i == d.pagos.lastIndex) { onAbrirPago(pago.movimientoId) } }
                     }
                 }
             }
@@ -209,8 +212,8 @@ private fun origen(d: MultaDetalle): String {
 }
 
 @Composable
-private fun PagoFila(pago: PagoAplicado, ultimo: Boolean) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun PagoFila(pago: PagoAplicado, ultimo: Boolean, onAbrir: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onAbrir).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(pago.concepto, color = BrandNavy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             Text(

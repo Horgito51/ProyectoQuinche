@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
@@ -69,6 +70,8 @@ fun MultasScreen(
     onRevisar: () -> Unit = {},
     /** Solo en el listado de un comunero. */
     onRegistrarPago: (comuneroId: String) -> Unit = {},
+    /** Historial de pagos (del comunero si el listado es de uno solo). */
+    onHistorial: (comuneroId: String?) -> Unit = {},
     vm: MultasViewModel = viewModel(factory = MultasViewModel.Factory)
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -109,6 +112,19 @@ fun MultasScreen(
                 soloUnComunero = vm.comuneroId != null,
                 onDeudores = onDeudores
             )
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth()
+                    .clickable { onHistorial(vm.comuneroId) }
+                    .padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.History, null, tint = BrandNavy, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text("Historial de pagos", Modifier.weight(1f), color = BrandNavy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Icon(Icons.Default.ChevronRight, null, tint = Color(0xFF9DA8A2), modifier = Modifier.size(18.dp))
+            }
         }
         if (s.revisionesPendientes > 0 && vm.comuneroId == null) {
             item { AvisoRevisiones(s.revisionesPendientes, onRevisar) }

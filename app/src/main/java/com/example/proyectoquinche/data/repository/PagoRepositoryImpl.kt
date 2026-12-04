@@ -6,12 +6,16 @@ import com.example.proyectoquinche.data.local.entity.AnulacionMultaEntity
 import com.example.proyectoquinche.data.local.entity.PagoMultaDetalleEntity
 import com.example.proyectoquinche.data.local.entity.PagoMultaEntity
 import com.example.proyectoquinche.data.local.relation.MultaRow
+import com.example.proyectoquinche.data.local.relation.PagoResumenRow
 import com.example.proyectoquinche.data.remote.mapper.toEspejo
 import com.example.proyectoquinche.domain.enums.AppModule
 import com.example.proyectoquinche.domain.enums.SyncStatus
 import com.example.proyectoquinche.domain.model.DeudaParaPago
 import com.example.proyectoquinche.domain.model.Dinero
+import com.example.proyectoquinche.domain.model.LineaPago
 import com.example.proyectoquinche.domain.model.MultaPorCobrar
+import com.example.proyectoquinche.domain.model.PagoDetalle
+import com.example.proyectoquinche.domain.model.PagoResumen
 import com.example.proyectoquinche.domain.repository.AuthRepository
 import com.example.proyectoquinche.domain.repository.MultaRepository
 import com.example.proyectoquinche.domain.repository.PagoRepository
@@ -25,6 +29,7 @@ import com.example.proyectoquinche.domain.usecase.MultaRef
 import com.example.proyectoquinche.domain.usecase.ResultadoValidacionPago
 import com.example.proyectoquinche.sync.SyncManager
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -40,6 +45,24 @@ class PagoRepositoryImpl(
 ) : PagoRepository {
 
     private val dao = db.multasPagosDao()
+
+    override fun observeHistorial(): Flow<List<PagoResumen>> =
+        dao.observeHistorial().map { filas -> filas.map { it.toResumen() } }
+
+    override fun observePagosPendientes(): Flow<List<PagoResumen>> =
+        observeHistorial().map { pagos -> pagos.filter { it.pendiente } }
+
+    override fun observePago(movimientoId: String): Flow<PagoDetalle?> =
+        combine(observeHistorial(), dao.observeLineasDePago(movimientoId), multaRepository.observeMultas()) { pagos, lineas, multas ->
+            val pago = pagos.firstOrNull { it.movimientoId == movimientoId } ?: return@combine null
+            val estados = multas.associate { it.multaId to it.estado }
+            PagoDetalle(
+                pago = pago,
+                lineas = lineas.map {
+                    LineaPago(it.multaId, it.motivo, it.fechaEmision, it.importeCentavos, estados[it.multaId])
+                }
+            )
+        }
 
     override fun observeDeuda(comuneroId: String): Flow<DeudaParaPago?> =
         multaRepository.observeMultas().map { todas ->
@@ -99,6 +122,20 @@ class PagoRepositoryImpl(
         if (resultado is RegistrarPagoResult.Registrado) syncManager.requestSync()
         return resultado
     }
+
+    private fun PagoResumenRow.toResumen() = PagoResumen(
+        movimientoId = movimientoId,
+        fecha = fecha,
+        concepto = concepto,
+        monto = montoCentavos,
+        comuneroId = comuneroId,
+        nombres = nombres,
+        apellidos = apellidos,
+        codigoComunero = codigoComunero,
+        registradoPorNombre = registradoPorNombre,
+        multasCubiertas = multasCubiertas,
+        syncStatus = syncStatus
+    )
 
     /** Multas vigentes (no canceladas) con saldo, a partir de las filas de Room. */
     private fun multasPorCobrar(filas: List<MultaRow>, anulaciones: List<AnulacionMultaEntity>): List<MultaPorCobrar> {
