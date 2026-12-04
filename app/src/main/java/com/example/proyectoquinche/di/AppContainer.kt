@@ -15,10 +15,15 @@ import com.example.proyectoquinche.domain.usecase.ValidarComuneroUseCase
 import com.example.proyectoquinche.data.repository.EventoRepositoryImpl
 import com.example.proyectoquinche.domain.repository.EventoRepository
 import com.example.proyectoquinche.domain.usecase.GenerarMultasUseCase
+import com.example.proyectoquinche.data.repository.MultaRepositoryImpl
+import com.example.proyectoquinche.domain.repository.MultaRepository
+import com.example.proyectoquinche.data.repository.PagoRepositoryImpl
+import com.example.proyectoquinche.domain.repository.PagoRepository
 import com.example.proyectoquinche.sync.handler.EventosSyncHandler
 import com.example.proyectoquinche.sync.SyncManager
 import com.example.proyectoquinche.sync.handler.CensoSyncHandler
 import com.example.proyectoquinche.sync.handler.PadronSyncHandler
+import com.example.proyectoquinche.sync.handler.PagosSyncHandler
 import com.example.proyectoquinche.util.NetworkMonitor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,7 +54,9 @@ class AppContainer(context: Context) {
         handlers = listOf(
             padronSyncHandler,
             CensoSyncHandler(database, supabaseClient),
-            EventosSyncHandler(database, supabaseClient)
+            EventosSyncHandler(database, supabaseClient),
+            // Multas y pagos: después de eventos (sus anulaciones apuntan a multas y asistencias)
+            PagosSyncHandler(database, supabaseClient)
         )
     )
 
@@ -76,5 +83,18 @@ class AppContainer(context: Context) {
         db = database,
         syncManager = syncManager,
         generarMultas = GenerarMultasUseCase()
+    )
+
+    val multaRepository: MultaRepository = MultaRepositoryImpl(
+        db = database,
+        syncManager = syncManager,
+        authRepository = authRepository
+    )
+
+    val pagoRepository: PagoRepository = PagoRepositoryImpl(
+        db = database,
+        syncManager = syncManager,
+        authRepository = authRepository,
+        multaRepository = multaRepository
     )
 }

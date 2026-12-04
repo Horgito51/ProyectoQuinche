@@ -19,6 +19,7 @@ import com.example.proyectoquinche.data.local.dao.UsuarioDao
 import com.example.proyectoquinche.data.local.dao.AplicacionPagoMultaDao
 import com.example.proyectoquinche.data.local.dao.EventoDao
 import com.example.proyectoquinche.data.local.dao.ReglaMultaDao
+import com.example.proyectoquinche.data.local.dao.MultasPagosDao
 import com.example.proyectoquinche.data.local.entity.AsistenciaEntity
 import com.example.proyectoquinche.data.local.entity.ComuneroEntity
 import com.example.proyectoquinche.data.local.entity.FichaCensalEntity
@@ -37,6 +38,9 @@ import com.example.proyectoquinche.data.local.entity.UsuarioEntity
 import com.example.proyectoquinche.data.local.entity.AplicacionPagoMultaEntity
 import com.example.proyectoquinche.data.local.entity.EventoEntity
 import com.example.proyectoquinche.data.local.entity.ReglaMultaEntity
+import com.example.proyectoquinche.data.local.entity.AnulacionMultaEntity
+import com.example.proyectoquinche.data.local.entity.PagoMultaDetalleEntity
+import com.example.proyectoquinche.data.local.entity.PagoMultaEntity
 
 /**
  * Base local Offline-first. Los datos viven aquí aunque no haya Internet
@@ -65,9 +69,13 @@ import com.example.proyectoquinche.data.local.entity.ReglaMultaEntity
         // Eventos y asistencias
         EventoEntity::class,
         ReglaMultaEntity::class,
-        AplicacionPagoMultaEntity::class
+        AplicacionPagoMultaEntity::class,
+        // Multas y pagos
+        AnulacionMultaEntity::class,
+        PagoMultaEntity::class,
+        PagoMultaDetalleEntity::class
     ],
-    version = 3,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -86,6 +94,8 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun eventoDao(): EventoDao
     abstract fun reglaMultaDao(): ReglaMultaDao
     abstract fun aplicacionPagoMultaDao(): AplicacionPagoMultaDao
+    // Multas y pagos
+    abstract fun multasPagosDao(): MultasPagosDao
 
     companion object {
         private const val DB_NAME = "proyecto_quinche.db"
