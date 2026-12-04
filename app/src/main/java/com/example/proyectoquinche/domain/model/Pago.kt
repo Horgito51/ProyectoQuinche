@@ -23,3 +23,44 @@ data class PagoAplicado(
 ) {
     val cubreVariasMultas: Boolean get() = montoTotal > importeAplicado
 }
+
+/** Multa vigente con saldo que se puede incluir en un pago. Centavos. */
+data class MultaPorCobrar(
+    val multaId: String,
+    val motivo: String,
+    /** "yyyy-MM-dd" */
+    val fechaEmision: String,
+    val importe: Long,
+    val abonado: Long
+) {
+    val saldo: Long get() = (importe - abonado).coerceAtLeast(0)
+}
+
+/** Deuda de un comunero lista para cobrar: sus multas con saldo, de la más antigua a la más reciente. */
+data class DeudaParaPago(
+    val comuneroId: String,
+    val nombres: String,
+    val apellidos: String,
+    val codigoComunero: String?,
+    val multas: List<MultaPorCobrar>
+) {
+    val nombreCompleto: String get() = "$nombres $apellidos".trim()
+    val total: Long get() = multas.sumOf { it.saldo }
+}
+
+/** Parte de un pago aplicada a una multa. Centavos. */
+data class AplicacionPago(
+    val multaId: String,
+    val importe: Long,
+    /** true si con este importe la multa queda pagada. */
+    val cubreSaldo: Boolean
+)
+
+/** Pago ya validado, listo para guardarse. */
+data class PagoValidado(
+    val monto: Long,
+    /** De la multa más antigua a la más reciente. */
+    val aplicaciones: List<AplicacionPago>
+)
+
+enum class CampoPago { MONTO, APLICACIONES }

@@ -255,4 +255,34 @@ interface MultasPagosDao {
 
     @Query("SELECT COUNT(*) FROM pago_multa WHERE syncStatus != 'SYNCED'")
     fun observePagosPendientes(): Flow<Int>
+
+    // Registro de pagos
+
+    /** Multas de un comunero con lo abonado, para validar un pago dentro de la transacción. */
+    @Query(
+        """
+        SELECT m.multa_id AS multaId, m.comunero_id AS comuneroId, p.nombres, p.apellidos,
+               c.codigo_comunero AS codigoComunero, r.motivo,
+               m.importe_aplicado AS importe,
+               COALESCE((
+                   SELECT SUM(d.importe_centavos) FROM pago_multa_detalle d WHERE d.multa_id = m.multa_id
+               ), 0) AS abonadoCentavos,
+               m.fecha_emision AS fechaEmision, m.asistencia_id AS asistenciaId, m.syncStatus
+        FROM multa m
+        JOIN comunero c ON c.comunero_id = m.comunero_id
+        JOIN persona p ON p.persona_id = c.persona_id
+        JOIN regla_multa r ON r.regla_id = m.regla_id
+        WHERE m.comunero_id = :comuneroId
+        """
+    )
+    suspend fun getMultasDeComunero(comuneroId: String): List<MultaRow>
+
+    @Query("SELECT COUNT(*) FROM pago_multa WHERE movimiento_id = :movimientoId")
+    suspend fun existePago(movimientoId: String): Int
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertPago(pago: PagoMultaEntity)
+
+    @Insert(onConflict = OnConflictStrategy.ABORT)
+    suspend fun insertDetalles(detalles: List<PagoMultaDetalleEntity>)
 }

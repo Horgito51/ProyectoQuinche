@@ -28,7 +28,9 @@ data class MultaDetalleUiState(
     val cargando: Boolean = true,
     val detalle: MultaDetalle? = null,
     /** Rol con permiso y multa vigente sin abonos. */
-    val puedeCancelar: Boolean = false
+    val puedeCancelar: Boolean = false,
+    /** Rol con permiso y multa vigente con saldo. */
+    val puedeCobrar: Boolean = false
 )
 
 /** Estado del diálogo de cancelación. */
@@ -50,10 +52,12 @@ class MultaDetalleViewModel(
         multaRepository.observeMulta(multaId),
         authRepository.session
     ) { detalle, user ->
+        val puedeEditar = user?.role?.puedeEditar(AppModule.MULTAS) == true
         MultaDetalleUiState(
             cargando = false,
             detalle = detalle,
-            puedeCancelar = detalle?.cancelable == true && user?.role?.puedeEditar(AppModule.MULTAS) == true
+            puedeCancelar = detalle?.cancelable == true && puedeEditar,
+            puedeCobrar = detalle != null && detalle.saldo > 0 && puedeEditar
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MultaDetalleUiState())
 

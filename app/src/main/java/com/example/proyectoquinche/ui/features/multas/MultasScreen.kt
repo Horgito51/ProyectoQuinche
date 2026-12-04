@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.WarningAmber
@@ -66,6 +67,8 @@ fun MultasScreen(
     onAbrir: (String) -> Unit,
     onDeudores: () -> Unit = {},
     onRevisar: () -> Unit = {},
+    /** Solo en el listado de un comunero. */
+    onRegistrarPago: (comuneroId: String) -> Unit = {},
     vm: MultasViewModel = viewModel(factory = MultasViewModel.Factory)
 ) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -82,11 +85,19 @@ fun MultasScreen(
                     Text(s.comunero ?: "Multas", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = BrandNavy)
                     Text(if (s.total == 1) "1 multa registrada" else "${s.total} multas registradas", color = BrandMuted, fontSize = 12.sp)
                 }
-                if (s.puedeEditar && vm.comuneroId == null) {
+                val comuneroId = vm.comuneroId
+                if (s.puedeEditar && comuneroId == null) {
                     Button(onNueva, shape = RoundedCornerShape(9.dp)) {
                         Icon(Icons.Default.Add, null)
                         Spacer(Modifier.width(5.dp))
                         Text("Nueva", fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (s.puedeEditar && comuneroId != null && s.resumen.total > 0) {
+                    Button({ onRegistrarPago(comuneroId) }, shape = RoundedCornerShape(9.dp)) {
+                        Icon(Icons.Default.Payments, null)
+                        Spacer(Modifier.width(5.dp))
+                        Text("Registrar pago", fontWeight = FontWeight.Bold)
                     }
                 }
             }

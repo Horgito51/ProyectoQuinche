@@ -19,6 +19,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Payments
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -53,7 +55,10 @@ import com.example.proyectoquinche.ui.compose.BrandNavy
 
 /** Ficha de una multa: comunero, regla, importes, origen y cancelación. */
 @Composable
-fun MultaDetalleScreen(vm: MultaDetalleViewModel = viewModel(factory = MultaDetalleViewModel.Factory)) {
+fun MultaDetalleScreen(
+    onRegistrarPago: (comuneroId: String, multaId: String) -> Unit = { _, _ -> },
+    vm: MultaDetalleViewModel = viewModel(factory = MultaDetalleViewModel.Factory)
+) {
     val s by vm.state.collectAsStateWithLifecycle()
     val cancelacion by vm.cancelacion.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
@@ -67,7 +72,7 @@ fun MultaDetalleScreen(vm: MultaDetalleViewModel = viewModel(factory = MultaDeta
                 d == null -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
                     Text("La multa ya no existe en este dispositivo.", color = BrandMuted)
                 }
-                else -> Contenido(d, s.puedeCancelar, vm::abrirCancelacion)
+                else -> Contenido(d, s.puedeCancelar, vm::abrirCancelacion, s.puedeCobrar) { onRegistrarPago(d.comuneroId, d.multaId) }
             }
         }
     }
@@ -79,7 +84,13 @@ fun MultaDetalleScreen(vm: MultaDetalleViewModel = viewModel(factory = MultaDeta
 }
 
 @Composable
-private fun Contenido(d: MultaDetalle, puedeCancelar: Boolean, onCancelar: () -> Unit) {
+private fun Contenido(
+    d: MultaDetalle,
+    puedeCancelar: Boolean,
+    onCancelar: () -> Unit,
+    puedeCobrar: Boolean,
+    onCobrar: () -> Unit
+) {
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(18.dp),
@@ -153,6 +164,15 @@ private fun Contenido(d: MultaDetalle, puedeCancelar: Boolean, onCancelar: () ->
                     Column(Modifier.padding(horizontal = 16.dp)) {
                         d.pagos.forEachIndexed { i, pago -> PagoFila(pago, ultimo = i == d.pagos.lastIndex) }
                     }
+                }
+            }
+        }
+        if (puedeCobrar) {
+            item {
+                Button(onCobrar, Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(11.dp)) {
+                    Icon(Icons.Default.Payments, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Registrar pago", fontWeight = FontWeight.Bold)
                 }
             }
         }

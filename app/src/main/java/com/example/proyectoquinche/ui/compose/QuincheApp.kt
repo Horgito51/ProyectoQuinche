@@ -70,10 +70,11 @@ private object Rte { const val LOGIN="login"; const val HOME="home"; const val P
             composable(EventosRutas.FORM,listOf(navArgument("eventoId"){type=NavType.StringType;nullable=true;defaultValue=null})){ Shell(nav,main,user,online,pending,if(it.arguments?.getString("eventoId")==null)"Nuevo evento" else "Editar evento",true){ EventoFormScreen(onTerminar={nav.popBackStack()}) } }
             composable(MultasRutas.LISTA){ Shell(nav,main,user,online,pending,"Multas"){ MultasScreen(onNueva={nav.navigate(MultasRutas.NUEVA)},onAbrir={nav.navigate(MultasRutas.detalle(it))},onDeudores={nav.navigate(MultasRutas.DEUDORES)},onRevisar={nav.navigate(MultasRutas.REVISAR)}) } }
             composable(MultasRutas.DEUDORES){ Shell(nav,main,user,online,pending,"Deudores",true){ DeudoresScreen(onAbrir={nav.navigate(MultasRutas.delComunero(it))}) } }
-            composable(MultasRutas.DEL_COMUNERO,listOf(navArgument("comuneroId"){type=NavType.StringType})){ Shell(nav,main,user,online,pending,"Multas del comunero",true){ MultasScreen(onNueva={},onAbrir={nav.navigate(MultasRutas.detalle(it))}) } }
+            composable(MultasRutas.DEL_COMUNERO,listOf(navArgument("comuneroId"){type=NavType.StringType})){ Shell(nav,main,user,online,pending,"Multas del comunero",true){ MultasScreen(onNueva={},onAbrir={nav.navigate(MultasRutas.detalle(it))},onRegistrarPago={nav.navigate(MultasRutas.pago(it))}) } }
             composable(MultasRutas.REVISAR){ Shell(nav,main,user,online,pending,"Cancelaciones por revisar",true){ CancelacionesRevisarScreen() } }
             composable(MultasRutas.NUEVA){ Shell(nav,main,user,online,pending,"Nueva multa",true){ MultaFormScreen(onTerminar={nav.popBackStack()}) } }
-            composable(MultasRutas.DETALLE,listOf(navArgument("multaId"){type=NavType.StringType})){ Shell(nav,main,user,online,pending,"Detalle de multa",true){ MultaDetalleScreen() } }
+            composable(MultasRutas.DETALLE,listOf(navArgument("multaId"){type=NavType.StringType})){ Shell(nav,main,user,online,pending,"Detalle de multa",true){ MultaDetalleScreen(onRegistrarPago={c,m->nav.navigate(MultasRutas.pago(c,m))}) } }
+            composable(MultasRutas.PAGO,listOf(navArgument("comuneroId"){type=NavType.StringType},navArgument("multaId"){type=NavType.StringType;nullable=true;defaultValue=null})){ Shell(nav,main,user,online,pending,"Registrar pago",true){ PagoFormScreen(onTerminar={nav.popBackStack()}) } }
         }
     }
 }

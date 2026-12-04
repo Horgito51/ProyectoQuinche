@@ -17,6 +17,8 @@ import com.example.proyectoquinche.domain.repository.EventoRepository
 import com.example.proyectoquinche.domain.usecase.GenerarMultasUseCase
 import com.example.proyectoquinche.data.repository.MultaRepositoryImpl
 import com.example.proyectoquinche.domain.repository.MultaRepository
+import com.example.proyectoquinche.data.repository.PagoRepositoryImpl
+import com.example.proyectoquinche.domain.repository.PagoRepository
 import com.example.proyectoquinche.sync.handler.EventosSyncHandler
 import com.example.proyectoquinche.sync.SyncManager
 import com.example.proyectoquinche.sync.handler.CensoSyncHandler
@@ -87,5 +89,12 @@ class AppContainer(context: Context) {
         db = database,
         syncManager = syncManager,
         authRepository = authRepository
+    )
+
+    val pagoRepository: PagoRepository = PagoRepositoryImpl(
+        db = database,
+        syncManager = syncManager,
+        authRepository = authRepository,
+        multaRepository = multaRepository
     )
 }
