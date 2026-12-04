@@ -39,6 +39,8 @@ import com.example.proyectoquinche.data.local.entity.AplicacionPagoMultaEntity
 import com.example.proyectoquinche.data.local.entity.EventoEntity
 import com.example.proyectoquinche.data.local.entity.ReglaMultaEntity
 import com.example.proyectoquinche.data.local.entity.AnulacionMultaEntity
+import com.example.proyectoquinche.data.local.entity.PagoMultaDetalleEntity
+import com.example.proyectoquinche.data.local.entity.PagoMultaEntity
 
 /**
  * Base local Offline-first. Los datos viven aquí aunque no haya Internet
@@ -69,9 +71,11 @@ import com.example.proyectoquinche.data.local.entity.AnulacionMultaEntity
         ReglaMultaEntity::class,
         AplicacionPagoMultaEntity::class,
         // Multas y pagos
-        AnulacionMultaEntity::class
+        AnulacionMultaEntity::class,
+        PagoMultaEntity::class,
+        PagoMultaDetalleEntity::class
     ],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 @TypeConverters(Converters::class)

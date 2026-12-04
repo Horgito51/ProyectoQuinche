@@ -6,6 +6,7 @@ import com.example.proyectoquinche.data.local.entity.AnulacionMultaEntity
 import com.example.proyectoquinche.data.local.entity.MultaEntity
 import com.example.proyectoquinche.data.local.relation.MultaDetalleRow
 import com.example.proyectoquinche.data.local.relation.MultaRow
+import com.example.proyectoquinche.data.local.relation.PagoAplicadoRow
 import com.example.proyectoquinche.domain.enums.AppModule
 import com.example.proyectoquinche.domain.enums.EstadoAsistencia
 import com.example.proyectoquinche.domain.enums.SyncStatus
@@ -16,6 +17,7 @@ import com.example.proyectoquinche.domain.model.MultaDetalle
 import com.example.proyectoquinche.domain.model.MultaForm
 import com.example.proyectoquinche.domain.model.MultaResumen
 import com.example.proyectoquinche.domain.model.OrigenMulta
+import com.example.proyectoquinche.domain.model.PagoAplicado
 import com.example.proyectoquinche.domain.model.ReglaOpcion
 import com.example.proyectoquinche.domain.model.ResumenDeuda
 import com.example.proyectoquinche.domain.model.RevisionCancelacion
@@ -60,11 +62,12 @@ class MultaRepositoryImpl(
         }
 
     override fun observeMulta(multaId: String): Flow<MultaDetalle?> =
-        combine(dao.observeDetalle(multaId), observeMultas()) { fila, multas ->
+        combine(dao.observeDetalle(multaId), observeMultas(), dao.observePagosDeMulta(multaId)) { fila, multas, pagos ->
             fila ?: return@combine null
             val cancelacion = multas.firstOrNull { it.multaId == multaId }?.cancelacion
                 ?.let { it.copy(registradoPorNombre = dao.getNombreUsuario(it.registradoPor)) }
             fila.toDetalle(cancelacion, calcularSaldos.deudaDe(fila.comuneroId, multas))
+                .copy(pagos = pagos.map { it.toPagoAplicado() })
         }
 
     override fun observeResumenDeuda(): Flow<ResumenDeuda> = observeMultas().map { calcularSaldos(it) }
@@ -192,7 +195,7 @@ class MultaRepositoryImpl(
 
     /** Debe llamarse dentro de una transacción. null si la multa se puede cancelar. */
     private suspend fun validarCancelable(multa: MultaRow): CancelarMultaResult? = when {
-        Dinero.aCentavos(multa.abonado) > 0 ->
+        multa.abonadoCentavos > 0 ->
             CancelarMultaResult.NoPermitido("La multa ya tiene abonos registrados; no se puede cancelar.")
         estaCancelada(listOf(multa.ref()), dao.getAnulaciones().map { it.ref() }).isNotEmpty() ->
             CancelarMultaResult.NoPermitido("La multa ya está cancelada.")
@@ -208,6 +211,16 @@ class MultaRepositoryImpl(
 
     private fun AnulacionMultaEntity.ref() = AnulacionRef(anulacionId, multaId, asistenciaId, esInasistencia)
 
+    private fun PagoAplicadoRow.toPagoAplicado() = PagoAplicado(
+        movimientoId = movimientoId,
+        fecha = fecha,
+        concepto = concepto,
+        importeAplicado = importeCentavos,
+        montoTotal = montoCentavos,
+        registradoPorNombre = registradoPorNombre,
+        syncStatus = syncStatus
+    )
+
     private fun AnulacionMultaEntity.toCancelacion() =
         Cancelacion(anulacionId, motivo, fecha, registradoPor, syncStatus = syncStatus)
 
@@ -219,7 +232,7 @@ class MultaRepositoryImpl(
         codigoComunero = codigoComunero,
         motivo = motivo,
         importe = Dinero.aCentavos(importe),
-        abonado = Dinero.aCentavos(abonado),
+        abonado = abonadoCentavos,
         fechaEmision = fechaEmision,
         asistenciaId = asistenciaId,
         syncStatus = syncStatus,
@@ -235,7 +248,7 @@ class MultaRepositoryImpl(
         motivo = motivo,
         valorReferencial = Dinero.aCentavos(valorReferencial),
         importe = Dinero.aCentavos(importe),
-        abonado = Dinero.aCentavos(abonado),
+        abonado = abonadoCentavos,
         fechaEmision = fechaEmision,
         origen = asistenciaId?.let {
             OrigenMulta(

@@ -3,8 +3,8 @@ package com.example.proyectoquinche.data.local.relation
 import com.example.proyectoquinche.domain.enums.SyncStatus
 
 /**
- * Multa con su comunero, su regla y lo abonado (suma de aplicacion_pago_multa).
- * Los importes llegan como Double desde Room; el repositorio los pasa a centavos.
+ * Multa con su comunero, su regla y lo abonado (suma de pago_multa_detalle, en
+ * centavos). El importe de la multa llega como Double; el repositorio lo pasa a centavos.
  */
 data class MultaRow(
     val multaId: String,
@@ -14,7 +14,8 @@ data class MultaRow(
     val codigoComunero: String?,
     val motivo: String,
     val importe: Double,
-    val abonado: Double,
+    /** Suma de pago_multa_detalle.importe_centavos. */
+    val abonadoCentavos: Long,
     /** "yyyy-MM-dd" */
     val fechaEmision: String,
     val asistenciaId: String?,
@@ -32,7 +33,8 @@ data class MultaDetalleRow(
     val motivo: String,
     val valorReferencial: Double,
     val importe: Double,
-    val abonado: Double,
+    /** Suma de pago_multa_detalle.importe_centavos. */
+    val abonadoCentavos: Long,
     val fechaEmision: String,
     val asistenciaId: String?,
     val estadoAsistencia: String?,
@@ -50,4 +52,15 @@ data class AnulacionAsistenciaRow(
     val apellidos: String,
     val eventoFecha: String?,
     val eventoTipo: String?
+)
+
+/** Un pago aplicado a una multa, con el nombre de quien lo registró. */
+data class PagoAplicadoRow(
+    val movimientoId: String,
+    val fecha: String,
+    val concepto: String,
+    val importeCentavos: Long,
+    val montoCentavos: Long,
+    val registradoPorNombre: String?,
+    val syncStatus: SyncStatus
 )

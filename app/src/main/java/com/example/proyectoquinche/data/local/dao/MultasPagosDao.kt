@@ -7,17 +7,23 @@ import androidx.room.Query
 import androidx.room.Update
 import androidx.room.Upsert
 import com.example.proyectoquinche.data.local.entity.AnulacionMultaEntity
+import com.example.proyectoquinche.data.local.entity.AplicacionPagoMultaEntity
 import com.example.proyectoquinche.data.local.entity.MultaEntity
+import com.example.proyectoquinche.data.local.entity.PagoMultaDetalleEntity
+import com.example.proyectoquinche.data.local.entity.PagoMultaEntity
 import com.example.proyectoquinche.data.local.relation.AnulacionAsistenciaRow
 import com.example.proyectoquinche.data.local.relation.MultaDetalleRow
 import com.example.proyectoquinche.data.local.relation.MultaRow
+import com.example.proyectoquinche.data.local.relation.PagoAplicadoRow
 import com.example.proyectoquinche.domain.enums.SyncStatus
 import kotlinx.coroutines.flow.Flow
 
 /**
  * Consultas del módulo de multas y pagos. Lee las tablas compartidas (multa,
  * regla_multa, aplicacion_pago_multa, comunero, persona, asistencia, evento)
- * sin modificar el MultaDao del módulo de eventos, y administra anulacion_multa.
+ * sin modificar el MultaDao del módulo de eventos, y administra sus propias tablas:
+ * anulacion_multa, pago_multa y pago_multa_detalle. Lo abonado se lee de
+ * pago_multa_detalle (centavos), no de la copia de aplicacion_pago_multa de eventos.
  */
 @Dao
 interface MultasPagosDao {
@@ -28,8 +34,8 @@ interface MultasPagosDao {
                c.codigo_comunero AS codigoComunero, r.motivo,
                m.importe_aplicado AS importe,
                COALESCE((
-                   SELECT SUM(ap.importe_aplicado) FROM aplicacion_pago_multa ap WHERE ap.multa_id = m.multa_id
-               ), 0) AS abonado,
+                   SELECT SUM(d.importe_centavos) FROM pago_multa_detalle d WHERE d.multa_id = m.multa_id
+               ), 0) AS abonadoCentavos,
                m.fecha_emision AS fechaEmision, m.asistencia_id AS asistenciaId, m.syncStatus
         FROM multa m
         JOIN comunero c ON c.comunero_id = m.comunero_id
@@ -47,8 +53,8 @@ interface MultasPagosDao {
                r.valor_referencial AS valorReferencial,
                m.importe_aplicado AS importe,
                COALESCE((
-                   SELECT SUM(ap.importe_aplicado) FROM aplicacion_pago_multa ap WHERE ap.multa_id = m.multa_id
-               ), 0) AS abonado,
+                   SELECT SUM(d.importe_centavos) FROM pago_multa_detalle d WHERE d.multa_id = m.multa_id
+               ), 0) AS abonadoCentavos,
                m.fecha_emision AS fechaEmision, m.asistencia_id AS asistenciaId,
                a.estado AS estadoAsistencia,
                e.fecha AS eventoFecha, e.tipo AS eventoTipo, e.descripcion AS eventoDescripcion,
@@ -79,8 +85,8 @@ interface MultasPagosDao {
                c.codigo_comunero AS codigoComunero, r.motivo,
                m.importe_aplicado AS importe,
                COALESCE((
-                   SELECT SUM(ap.importe_aplicado) FROM aplicacion_pago_multa ap WHERE ap.multa_id = m.multa_id
-               ), 0) AS abonado,
+                   SELECT SUM(d.importe_centavos) FROM pago_multa_detalle d WHERE d.multa_id = m.multa_id
+               ), 0) AS abonadoCentavos,
                m.fecha_emision AS fechaEmision, m.asistencia_id AS asistenciaId, m.syncStatus
         FROM multa m
         JOIN comunero c ON c.comunero_id = m.comunero_id
@@ -177,4 +183,76 @@ interface MultasPagosDao {
 
     @Query("SELECT COUNT(*) FROM anulacion_multa WHERE syncStatus != 'SYNCED'")
     fun observeAnulacionesPendientes(): Flow<Int>
+
+    // --- Pagos (movimientos tipo "Multa pagada") ------------------------------------
+
+    /** Pagos aplicados a una multa, del más reciente al más antiguo. */
+    @Query(
+        """
+        SELECT p.movimiento_id AS movimientoId, p.fecha, p.concepto,
+               d.importe_centavos AS importeCentavos, p.monto_centavos AS montoCentavos,
+               TRIM(pe.nombres || ' ' || pe.apellidos) AS registradoPorNombre, p.syncStatus
+        FROM pago_multa_detalle d
+        JOIN pago_multa p ON p.movimiento_id = d.movimiento_id
+        LEFT JOIN usuario u ON u.usuario_id = p.registrado_por
+        LEFT JOIN persona pe ON pe.persona_id = u.persona_id
+        WHERE d.multa_id = :multaId
+        ORDER BY p.fecha DESC
+        """
+    )
+    fun observePagosDeMulta(multaId: String): Flow<List<PagoAplicadoRow>>
+
+    // Sincronización
+
+    @Query("SELECT * FROM pago_multa WHERE syncStatus IN (:statuses)")
+    suspend fun getPagosBySyncStatuses(statuses: List<SyncStatus>): List<PagoMultaEntity>
+
+    @Query("SELECT * FROM pago_multa_detalle WHERE movimiento_id IN (:movimientoIds)")
+    suspend fun getDetalles(movimientoIds: List<String>): List<PagoMultaDetalleEntity>
+
+    /** Detalles de los pagos que aún no se subieron. */
+    @Query(
+        "SELECT d.* FROM pago_multa_detalle d JOIN pago_multa p ON p.movimiento_id = d.movimiento_id " +
+            "WHERE p.syncStatus != 'SYNCED'"
+    )
+    suspend fun getDetallesPendientes(): List<PagoMultaDetalleEntity>
+
+    @Query(
+        "UPDATE pago_multa SET syncStatus = 'SYNCED', remoteId = movimiento_id " +
+            "WHERE movimiento_id = :movimientoId AND updatedAt = :updatedAt"
+    )
+    suspend fun markPagoSynced(movimientoId: String, updatedAt: Long)
+
+    @Query("UPDATE pago_multa SET syncStatus = :status WHERE movimiento_id IN (:ids)")
+    suspend fun updatePagosSyncStatus(ids: List<String>, status: SyncStatus)
+
+    /**
+     * Antes de aplicar una descarga: se borran los pagos ya sincronizados y los
+     * detalles que no pertenecen a un pago pendiente (lo que está en el servidor
+     * vuelve a bajar).
+     */
+    @Query(
+        "DELETE FROM pago_multa_detalle WHERE movimiento_id NOT IN " +
+            "(SELECT movimiento_id FROM pago_multa WHERE syncStatus != 'SYNCED')"
+    )
+    suspend fun deleteDetallesSincronizados()
+
+    @Query("DELETE FROM pago_multa WHERE syncStatus = 'SYNCED'")
+    suspend fun deletePagosSincronizados()
+
+    @Upsert
+    suspend fun upsertPagos(pagos: List<PagoMultaEntity>)
+
+    @Upsert
+    suspend fun upsertDetalles(detalles: List<PagoMultaDetalleEntity>)
+
+    /**
+     * Copia de los abonos en aplicacion_pago_multa (tabla de solo lectura del módulo
+     * de eventos) para que su lógica vea qué multas tienen abonos y no las borre.
+     */
+    @Upsert
+    suspend fun upsertEspejoAplicaciones(aplicaciones: List<AplicacionPagoMultaEntity>)
+
+    @Query("SELECT COUNT(*) FROM pago_multa WHERE syncStatus != 'SYNCED'")
+    fun observePagosPendientes(): Flow<Int>
 }

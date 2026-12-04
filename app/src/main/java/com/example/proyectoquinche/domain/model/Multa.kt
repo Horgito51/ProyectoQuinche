@@ -67,7 +67,9 @@ data class MultaDetalle(
     val syncStatus: SyncStatus,
     val cancelacion: Cancelacion? = null,
     /** Deuda total del comunero (todas sus multas vigentes), en centavos. */
-    val deudaComunero: Long = 0
+    val deudaComunero: Long = 0,
+    /** Pagos aplicados a esta multa, del más reciente al más antiguo. */
+    val pagos: List<PagoAplicado> = emptyList()
 ) {
     val nombreCompleto: String get() = "$nombres $apellidos".trim()
     val cancelada: Boolean get() = cancelacion != null

@@ -46,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.proyectoquinche.domain.enums.SyncStatus
 import com.example.proyectoquinche.domain.model.Dinero
 import com.example.proyectoquinche.domain.model.MultaDetalle
+import com.example.proyectoquinche.domain.model.PagoAplicado
 import com.example.proyectoquinche.ui.compose.BrandLine
 import com.example.proyectoquinche.ui.compose.BrandMuted
 import com.example.proyectoquinche.ui.compose.BrandNavy
@@ -138,6 +139,23 @@ private fun Contenido(d: MultaDetalle, puedeCancelar: Boolean, onCancelar: () ->
                 }
             }
         }
+        item {
+            Text(
+                "PAGOS APLICADOS · ${d.pagos.size}",
+                color = BrandMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp
+            )
+        }
+        item {
+            Tarjeta {
+                if (d.pagos.isEmpty()) {
+                    Text("Esta multa no tiene pagos registrados.", Modifier.padding(16.dp), color = BrandMuted, fontSize = 13.sp)
+                } else {
+                    Column(Modifier.padding(horizontal = 16.dp)) {
+                        d.pagos.forEachIndexed { i, pago -> PagoFila(pago, ultimo = i == d.pagos.lastIndex) }
+                    }
+                }
+            }
+        }
         if (puedeCancelar) {
             item {
                 OutlinedButton(
@@ -168,6 +186,27 @@ private fun origen(d: MultaDetalle): String {
     ).joinToString(" · ")
     val estado = o.estadoAsistencia?.etiqueta?.let { " ($it)" }.orEmpty()
     return "Generada automáticamente: $evento$estado" + (o.eventoDescripcion?.let { "\n$it" } ?: "")
+}
+
+@Composable
+private fun PagoFila(pago: PagoAplicado, ultimo: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(pago.concepto, color = BrandNavy, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(
+                listOfNotNull(formatoDiaHora(pago.fecha), pago.registradoPorNombre?.let { "por $it" }).joinToString(" · "),
+                color = BrandMuted, fontSize = 11.sp
+            )
+            if (pago.cubreVariasMultas) {
+                Text("Parte de un pago de ${Dinero.formato(pago.montoTotal)}", color = BrandMuted, fontSize = 11.sp)
+            }
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(Dinero.formato(pago.importeAplicado), color = BrandNavy, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            if (pago.syncStatus != SyncStatus.SYNCED) EtiquetaPorSincronizar()
+        }
+    }
+    if (!ultimo) HorizontalDivider(color = Color(0xFFEDF0EF))
 }
 
 @Composable

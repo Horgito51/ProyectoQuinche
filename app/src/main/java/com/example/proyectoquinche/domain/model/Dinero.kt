@@ -23,6 +23,12 @@ object Dinero {
 
     fun aDecimal(centavos: Long): BigDecimal = BigDecimal.valueOf(centavos, 2)
 
+    /**
+     * Valor numeric tal como llega en el JSON de Supabase ("25", "22.5", "12.85").
+     * Se lee como texto para no pasar por Double.
+     */
+    fun desdeNumeric(texto: String): Long = aCentavos(BigDecimal(texto.trim()))
+
     fun aDouble(centavos: Long): Double = aDecimal(centavos).toDouble()
 
     /**

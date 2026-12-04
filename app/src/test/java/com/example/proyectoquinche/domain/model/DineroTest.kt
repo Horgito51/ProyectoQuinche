@@ -38,6 +38,15 @@ class DineroTest {
     }
 
     @Test
+    fun leeNumericDeSupabaseSinPasarPorDouble() {
+        assertEquals(2500L, Dinero.desdeNumeric("25"))
+        assertEquals(2250L, Dinero.desdeNumeric("22.5"))
+        assertEquals(1285L, Dinero.desdeNumeric("12.85"))
+        assertEquals(298000L, Dinero.desdeNumeric("2980.0"))
+        assertEquals(BigDecimal("25.00"), Dinero.aDecimal(2500))
+    }
+
+    @Test
     fun formatoYTextoEditable() {
         assertEquals("$ 10,00", Dinero.formato(1000))
         assertEquals("$ 0,05", Dinero.formato(5))
